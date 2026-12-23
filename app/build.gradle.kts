@@ -15,9 +15,15 @@ android {
         applicationId = "com.alarmo"
         minSdk = 29
         targetSdk = 36
-        // Play needs a higher versionCode for every upload, so CI uses its run number.
-        versionCode = maxOf(6, System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
-        versionName = "1.2.3"
+        // The build number is the commit count plus 21 (where numbering stood when the history
+        // was restarted for the public repo). Both GitHub repos share this history, so the same
+        // commit gets the same number in each, and every new build installs over the last.
+        val buildNumber = providers.exec {
+            commandLine("git", "rev-list", "--count", "HEAD")
+            isIgnoreExitValue = true
+        }.standardOutput.asText.get().trim().toIntOrNull()?.plus(21) ?: 1
+        versionCode = buildNumber
+        versionName = "build $buildNumber"
     }
 
     // Official builds are signed with one fixed key, so each new APK installs over the last
