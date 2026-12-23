@@ -1,0 +1,16 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.kotlin/
+*.apk
+app/src/test/snapshots/
+preview/
+
+# Signing key and its password: kept out of git, restored in CI from secrets.
+app/alarmo.keystore
+keystore.properties
+*.jks
