@@ -18,7 +18,9 @@ jobs:
         with:
           fetch-depth: 0  # full history: the build number is counted from it
       - name: Build number
-        run: echo "BUILD=$((21 + $(git rev-list --count HEAD)))" >> "$GITHUB_ENV"
+        run: |
+          echo "BUILD=$((21 + $(git rev-list --count HEAD)))" >> "$GITHUB_ENV"
+          echo "SUMMARY=$(git log -1 --format=%s)" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -52,6 +54,14 @@ jobs:
         with:
           tag_name: build-${{ env.BUILD }}
           name: Alarmo build ${{ env.BUILD }}
+          body: |
+            **To install:** download `Alarmo-${{ env.BUILD }}.apk` below (not the `.aab`) and open it on your phone. It installs over an earlier build and keeps your alarms.
+
+            **Google Play Protect may ask to scan the app**, on the first install and possibly again with each update, because Alarmo doesn't come from the Play Store. That's expected: tap **Scan app** (or **Install without scanning**) and continue.
+
+            **After updating**, open Alarmo once. If a card says a permission is off (usually *Full-screen alarm*, which Android resets on updates), tap it and switch it back on.
+
+            **In this build:** ${{ env.SUMMARY }}
           files: |
             Alarmo-${{ env.BUILD }}.apk
             Alarmo-${{ env.BUILD }}.aab
