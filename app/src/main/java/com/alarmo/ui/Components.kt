@@ -2,6 +2,7 @@ package com.alarmo.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,7 +82,8 @@ fun SectionHeader(text: String) {
 @Composable
 fun AlarmoSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val haptics = LocalHapticFeedback.current
-    val track by animateColorAsState(if (checked) AppColors.Accent else AppColors.Background.copy(alpha = 0f), label = "track")
+    val fill = AppColors.AccentFill
+    val on by animateFloatAsState(if (checked) 1f else 0f, label = "track")
     val knob by animateColorAsState(if (checked) AppColors.OnAction else AppColors.TextPrimary.copy(alpha = 0.6f), label = "knob")
     val edge = AppColors.TextPrimary.copy(alpha = if (checked) 0f else 0.4f)
     val x by animateDpAsState(if (checked) 22.dp else 4.dp, spring(dampingRatio = 0.7f, stiffness = 700f), label = "x")
@@ -89,7 +91,7 @@ fun AlarmoSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
         Modifier
             .size(width = 50.dp, height = 30.dp)
             .clip(CircleShape)
-            .background(track)
+            .background(fill, alpha = on)
             .border(1.5.dp, edge, CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -125,6 +127,7 @@ fun AlarmoSlider(
     steps: Int = 0,
 ) {
     val fg = AppColors.Accent
+    val fill = AppColors.AccentFill
     val bg = AppColors.Key
     Slider(
         value = value,
@@ -144,7 +147,7 @@ fun AlarmoSlider(
         track = { state ->
             val fraction = ((state.value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
             Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(bg)) {
-                Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(fg))
+                Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(fill))
             }
         },
     )
@@ -205,7 +208,8 @@ fun TopBar(title: String, icon: ImageVector = Icons.AutoMirrored.Outlined.ArrowB
 fun ActionButton(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = AppColors.Action,
+    /** Null paints the accent: its color, or the rainbow. */
+    color: Color? = null,
     textColor: Color = AppColors.OnAction,
     enabled: Boolean = true,
     onClick: () -> Unit,
@@ -214,7 +218,13 @@ fun ActionButton(
         modifier
             .height(56.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(if (enabled) color else AppColors.TextPrimary.copy(alpha = 0.08f))
+            .then(
+                when {
+                    !enabled -> Modifier.background(AppColors.TextPrimary.copy(alpha = 0.08f))
+                    color == null -> Modifier.background(AppColors.AccentFill)
+                    else -> Modifier.background(color)
+                },
+            )
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

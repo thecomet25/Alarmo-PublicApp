@@ -1,5 +1,6 @@
 package com.alarmo.ring
 
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -301,9 +302,9 @@ private fun Keypad(onKey: (String) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { key ->
                     val bg = when (key) {
-                        "ok" -> AppColors.Action
-                        "del" -> AppColors.Key
-                        else -> AppColors.CardRaised
+                        "ok" -> AppColors.AccentFill
+                        "del" -> SolidColor(AppColors.Key)
+                        else -> SolidColor(AppColors.CardRaised)
                     }
                     Box(
                         Modifier

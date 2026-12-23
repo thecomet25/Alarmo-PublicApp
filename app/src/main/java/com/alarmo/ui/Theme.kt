@@ -17,6 +17,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import com.alarmo.R
 import com.alarmo.data.AppSettings
 import com.alarmo.data.AccentColor
@@ -44,6 +46,8 @@ data class Palette(
     /** Fill for switches, buttons and selections, and the color drawn on top of it. */
     val accent: Color = textPrimary,
     val onAccent: Color = onPrimary,
+    /** How big accent surfaces are painted: the accent color, or a gradient for rainbow. */
+    val accentFill: Brush = SolidColor(accent),
     val success: Color,
     val error: Color,
     val scrim: Color,
@@ -82,8 +86,23 @@ val LightPalette = Palette(
 )
 
 /** Orange accents taken from the launcher icon, tuned for contrast on each background. */
-val DarkOrangePalette = DarkPalette.copy(accent = Color(0xFFF28C52), onAccent = Color(0xFF0A0A0B))
-val LightOrangePalette = LightPalette.copy(accent = Color(0xFFD95F2B), onAccent = Color(0xFFFFFFFF))
+val DarkOrangePalette = DarkPalette.copy(accent = Color(0xFFF28C52), onAccent = Color(0xFF0A0A0B), accentFill = SolidColor(Color(0xFFF28C52)))
+val LightOrangePalette = LightPalette.copy(accent = Color(0xFFD95F2B), onAccent = Color(0xFFFFFFFF), accentFill = SolidColor(Color(0xFFD95F2B)))
+
+/** Pink, tuned for contrast on each background. */
+val DarkPinkPalette = DarkPalette.copy(accent = Color(0xFFFF7AB6), onAccent = Color(0xFF0A0A0B), accentFill = SolidColor(Color(0xFFFF7AB6)))
+val LightPinkPalette = LightPalette.copy(accent = Color(0xFFDB2777), onAccent = Color(0xFFFFFFFF), accentFill = SolidColor(Color(0xFFDB2777)))
+
+/** Rainbow unicorn: pastel rainbow fills with dark text on them; lavender where one color is needed. */
+private fun rainbow(vararg c: Long) = Brush.horizontalGradient(c.map { Color(it) })
+val DarkUnicornPalette = DarkPalette.copy(
+    accent = Color(0xFFB197FC), onAccent = Color(0xFF0A0A0B),
+    accentFill = rainbow(0xFFFF8FB1, 0xFFFFC078, 0xFFFFE066, 0xFF8CE99A, 0xFF74C0FC, 0xFFB197FC),
+)
+val LightUnicornPalette = LightPalette.copy(
+    accent = Color(0xFF7950F2), onAccent = Color(0xFF111112),
+    accentFill = rainbow(0xFFF783AC, 0xFFFFA94D, 0xFFFCC419, 0xFF69DB7C, 0xFF4DABF7, 0xFF9775FA),
+)
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }
 
@@ -101,6 +120,8 @@ object AppColors {
     val Accent @Composable get() = LocalPalette.current.accent
     val Action @Composable get() = LocalPalette.current.accent
     val OnAction @Composable get() = LocalPalette.current.onAccent
+    /** Paint for big accent surfaces (buttons, switches, selections): solid, or rainbow. */
+    val AccentFill @Composable get() = LocalPalette.current.accentFill
     val Success @Composable get() = LocalPalette.current.success
     val Error @Composable get() = LocalPalette.current.error
     val Info @Composable get() = LocalPalette.current.textPrimary
@@ -141,15 +162,15 @@ fun isAppInDarkTheme(): Boolean {
 }
 
 @Composable
-fun isAppOrange(): Boolean = AppSettings.state.collectAsState().value.accent == AccentColor.ORANGE
+fun appAccent(): AccentColor = AppSettings.state.collectAsState().value.accent
 
 @Composable
-fun AlarmoTheme(dark: Boolean = isAppInDarkTheme(), orange: Boolean = isAppOrange(), content: @Composable () -> Unit) {
-    val p = when {
-        dark && orange -> DarkOrangePalette
-        dark -> DarkPalette
-        orange -> LightOrangePalette
-        else -> LightPalette
+fun AlarmoTheme(dark: Boolean = isAppInDarkTheme(), accent: AccentColor = appAccent(), content: @Composable () -> Unit) {
+    val p = when (accent) {
+        AccentColor.MONO -> if (dark) DarkPalette else LightPalette
+        AccentColor.ORANGE -> if (dark) DarkOrangePalette else LightOrangePalette
+        AccentColor.PINK -> if (dark) DarkPinkPalette else LightPinkPalette
+        AccentColor.UNICORN -> if (dark) DarkUnicornPalette else LightUnicornPalette
     }
     val scheme = if (dark) darkColorScheme() else lightColorScheme()
     MaterialTheme(

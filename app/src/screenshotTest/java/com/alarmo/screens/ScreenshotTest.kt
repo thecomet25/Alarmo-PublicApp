@@ -13,6 +13,7 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.compose.ui.Modifier
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import com.alarmo.data.AccentColor
 import com.alarmo.data.Alarm
 import com.alarmo.data.AlarmRepository
 import com.alarmo.data.MathMission
@@ -36,10 +37,10 @@ import org.junit.runners.Parameterized
  * ./gradlew recordPaparazziDebug -Pscreenshots  -> app/src/test/snapshots/images
  */
 @RunWith(Parameterized::class)
-class ScreenshotTest(private val dark: Boolean, private val orange: Boolean) {
+class ScreenshotTest(private val dark: Boolean, private val accent: AccentColor) {
     companion object {
-        @JvmStatic @Parameterized.Parameters(name = "dark={0},orange={1}")
-        fun modes() = listOf(arrayOf(true, false), arrayOf(false, false), arrayOf(true, true), arrayOf(false, true))
+        @JvmStatic @Parameterized.Parameters(name = "dark={0},accent={1}")
+        fun modes() = AccentColor.entries.flatMap { a -> listOf(arrayOf<Any>(true, a), arrayOf<Any>(false, a)) }
     }
 
     @get:Rule val paparazzi = Paparazzi(
@@ -68,7 +69,7 @@ class ScreenshotTest(private val dark: Boolean, private val orange: Boolean) {
         AlarmRepository.showForPreview(sample)
         paparazzi.snapshot {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides fakeRegistryOwner) {
-                AlarmoTheme(dark, orange) { Box(Modifier.fillMaxSize().background(AppColors.Background)) { content() } }
+                AlarmoTheme(dark, accent) { Box(Modifier.fillMaxSize().background(AppColors.Background)) { content() } }
             }
         }
     }

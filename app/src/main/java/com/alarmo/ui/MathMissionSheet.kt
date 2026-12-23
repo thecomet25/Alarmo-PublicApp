@@ -200,7 +200,7 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (on) AppColors.Accent else androidx.compose.ui.graphics.Color.Transparent)
+                    .background(if (on) AppColors.AccentFill else androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Transparent))
                     .clickable { onSelect(i) },
                 contentAlignment = Alignment.Center,
             ) {

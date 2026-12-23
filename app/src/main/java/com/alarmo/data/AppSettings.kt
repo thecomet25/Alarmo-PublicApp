@@ -13,7 +13,7 @@ enum class ThemeMode(val label: String) { DARK("Dark"), LIGHT("Light"), SYSTEM("
 
 /** Fill color for switches, buttons and selections. MONO is white in dark mode, black in light. */
 @Serializable
-enum class AccentColor(val label: String) { MONO("Black & white"), ORANGE("Orange") }
+enum class AccentColor(val label: String) { MONO("Black & white"), ORANGE("Orange"), PINK("Pink"), UNICORN("Rainbow unicorn") }
 
 @Serializable
 data class Settings(

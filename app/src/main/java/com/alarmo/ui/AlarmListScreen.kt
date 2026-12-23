@@ -161,7 +161,7 @@ fun AlarmListScreen(onEdit: (Alarm) -> Unit, onAdd: () -> Unit, onFixPermissions
                 .size(60.dp)
                 .shadow(8.dp, CircleShape, ambientColor = AppColors.Scrim, spotColor = AppColors.Scrim)
                 .clip(CircleShape)
-                .background(AppColors.Action)
+                .background(AppColors.AccentFill)
                 .clickable { addMenu = !addMenu },
             contentAlignment = Alignment.Center,
         ) {
