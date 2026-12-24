@@ -3,7 +3,7 @@
 This code lives in two GitHub repositories with identical history:
 
 - `thecomet25/Alarmo` (private)
-- `thecomet25/Alarmo-app` (public, for sharing)
+- `thecomet25/Alarmo-PublicApp` (public, for sharing)
 
 Push every change on `main` to **both**, so they stay identical. Each one builds and publishes its own
 "Alarmo build N" release; N is the commit count plus 21, so both give the same commit the same number.
