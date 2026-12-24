@@ -42,6 +42,7 @@ jobs:
       - name: Rename APK
         run: |
           cp app/build/outputs/apk/release/app-release.apk Alarmo-${{ env.BUILD }}.apk
+          cp app/build/outputs/apk/release/app-release.apk Alarmo.apk
           cp app/build/outputs/bundle/release/app-release.aab Alarmo-${{ env.BUILD }}.aab
       - uses: actions/upload-artifact@v4
         with:
@@ -55,7 +56,7 @@ jobs:
           tag_name: build-${{ env.BUILD }}
           name: Alarmo build ${{ env.BUILD }}
           body: |
-            **To install:** download `Alarmo-${{ env.BUILD }}.apk` below (not the `.aab`) and open it on your phone. It installs over an earlier build and keeps your alarms.
+            **To install:** download `Alarmo.apk` below (not the `.aab`) and open it on your phone. It installs over an earlier build and keeps your alarms.
 
             **Google Play Protect may ask to scan the app**, on the first install and possibly again with each update, because Alarmo doesn't come from the Play Store. That's expected: tap **Scan app** (or **Install without scanning**) and continue.
 
@@ -63,7 +64,7 @@ jobs:
 
             **In this build:** ${{ env.SUMMARY }}
           files: |
-            Alarmo-${{ env.BUILD }}.apk
+            Alarmo.apk
             Alarmo-${{ env.BUILD }}.aab
       # Sends each build to the Play internal testing track once the
       # PLAY_SERVICE_ACCOUNT_JSON secret is set. Skipped until then.

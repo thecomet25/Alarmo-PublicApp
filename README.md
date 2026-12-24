@@ -48,7 +48,8 @@ It's an original app, written from scratch, with a familiar layout: an Alarm tab
 Every push to `main` builds a signed APK and attaches it to a release named **Alarmo build N**
 (see *Releases*).
 
-1. On the phone, open the latest release and download `Alarmo-N.apk` (not the `.aab`).
+1. On the phone, open [the latest build](../../releases/latest/download/Alarmo.apk) to download it
+   (or pick one from *Releases*; take `Alarmo.apk`, not the `.aab`).
 2. Open it. Android asks to allow installs from your browser or files app the first time, and
    Google Play Protect may offer to scan it, since it doesn't come from the Play Store.
 3. Open Alarmo → Settings → **Permissions** and fix anything that isn't green.
