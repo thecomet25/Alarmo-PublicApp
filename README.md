@@ -27,7 +27,7 @@ It's an original app, written from scratch, with a familiar layout: an Alarm tab
 
 **Ringing**
 - Takes over the screen, even over the lock screen or while you're using the phone ("Appear on top")
-- Opening Alarmo while an alarm is ringing goes straight to it
+- Opening Alarmo while an alarm is ringing goes straight to it, and pressing Home or the app switcher brings it right back
 - "Start Mission" mutes the alarm while you solve (up to a limit), with a keypad and an idle timer;
   stop answering and the alarm comes back
 - Without a mission, one "Dismiss" tap stops it

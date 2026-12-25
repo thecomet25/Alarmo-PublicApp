@@ -31,6 +31,32 @@ import com.alarmo.ring.RingActivity
 class AlarmService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
+    /** Separate from [handler], which mute and dismiss timers clear. */
+    private val keeper = Handler(Looper.getMainLooper())
+
+    /**
+     * Android lets no app block Home or the app switcher, so while an alarm rings this checks
+     * every second and brings the ring screen back if it was left with the screen on. (With
+     * the screen off it stays put: it's still on top when the phone wakes, and reopening it
+     * would switch the screen back on.) Needs "Appear on top" to start from the background.
+     */
+    private val bringBack = object : Runnable {
+        override fun run() {
+            if (alarm == null) return
+            val screenOn = getSystemService(PowerManager::class.java).isInteractive
+            if (screenOn && !RingActivity.isShown) showRingScreen()
+            keeper.postDelayed(this, 1000)
+        }
+    }
+
+    private fun showRingScreen() {
+        runCatching {
+            startActivity(
+                Intent(this, RingActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            )
+        }
+    }
     private var player: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -88,9 +114,9 @@ class AlarmService : Service() {
 
         // If the phone is in use, the full-screen intent only shows a banner. Opening the ring
         // screen directly works from the background once "Appear on top" is allowed.
-        runCatching {
-            startActivity(Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
+        showRingScreen()
+        keeper.removeCallbacks(bringBack)
+        keeper.postDelayed(bringBack, 1000)
     }
 
     private fun startSound(alarm: Alarm) {
@@ -199,6 +225,7 @@ class AlarmService : Service() {
             AlarmScheduler.rescheduleAll(this)
         }
         handler.removeCallbacksAndMessages(null)
+        keeper.removeCallbacks(bringBack)
         releaseOutputs()
         alarm = null
         RingSession.end()
@@ -208,6 +235,7 @@ class AlarmService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        keeper.removeCallbacks(bringBack)
         releaseOutputs()
         RingSession.end()
         super.onDestroy()

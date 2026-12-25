@@ -62,6 +62,26 @@ class RingActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        isShown = true
+    }
+
+    override fun onStop() {
+        isShown = false
+        super.onStop()
+    }
+
+    /** Home or the app switcher was pressed: come straight back if an alarm is still ringing. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (previewAlarm == null && RingSession.state.value != null) {
+            runCatching {
+                startActivity(Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         readIntent(intent)
@@ -84,6 +104,10 @@ class RingActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_PREVIEW = "preview_alarm"
+
+        /** Whether the ring screen is on screen; the alarm service reopens it when it isn't. */
+        @Volatile var isShown = false
+            private set
 
         fun previewIntent(context: Context, alarm: Alarm): Intent =
             Intent(context, RingActivity::class.java)
