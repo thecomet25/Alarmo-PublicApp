@@ -13,12 +13,14 @@ enum class ThemeMode(val label: String) { DARK("Dark"), LIGHT("Light"), SYSTEM("
 
 /** Fill color for switches, buttons and selections. MONO is white in dark mode, black in light. */
 @Serializable
-enum class AccentColor(val label: String) { MONO("Black & white"), ORANGE("Orange"), PINK("Pink"), UNICORN("Rainbow unicorn") }
+enum class AccentColor(val label: String) { MONO("Black & white"), ORANGE("Orange"), PINK("Pink"), UNICORN("Rainbow unicorn"), CUSTOM("Custom") }
 
 @Serializable
 data class Settings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accent: AccentColor = AccentColor.MONO,
+    /** The Custom accent, as ARGB. */
+    val customAccent: Int = 0xFF4DABF7.toInt(),
     val showNextAlarmNotification: Boolean = false,
     /** 0 = never. */
     val autoDismissMinutes: Int = 20,

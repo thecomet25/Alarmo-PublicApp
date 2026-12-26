@@ -102,7 +102,7 @@ private fun AlarmoRoot() {
 
     BackHandler(enabled = overlay != null) { overlay = null }
 
-    Box(Modifier.fillMaxSize().background(AppColors.Background)) {
+    Box(Modifier.fillMaxSize().appBackground()) {
         when (val o = overlay) {
             is Overlay.EditAlarm -> AlarmEditorScreen(
                 initial = o.alarm,
@@ -142,7 +142,7 @@ private fun AlarmoRoot() {
 
 /** Convenience for screens that only need a plain full-screen column with system bar insets. */
 @Composable
-fun Modifier.screen(): Modifier = this.fillMaxSize().background(AppColors.Background).systemBarsPadding()
+fun Modifier.screen(): Modifier = this.fillMaxSize().appBackground().systemBarsPadding()
 
 
 @Composable

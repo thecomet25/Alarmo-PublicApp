@@ -48,6 +48,8 @@ data class Palette(
     val onAccent: Color = onPrimary,
     /** How big accent surfaces are painted: the accent color, or a gradient for rainbow. */
     val accentFill: Brush = SolidColor(accent),
+    /** See-through color of the faint unicorn silhouettes behind the screens; null for none. */
+    val silhouette: Color? = null,
     val success: Color,
     val error: Color,
     val scrim: Color,
@@ -98,10 +100,12 @@ private fun rainbow(vararg c: Long) = Brush.horizontalGradient(c.map { Color(it)
 val DarkUnicornPalette = DarkPalette.copy(
     accent = Color(0xFFB197FC), onAccent = Color(0xFF0A0A0B),
     accentFill = rainbow(0xFFFF8FB1, 0xFFFFC078, 0xFFFFE066, 0xFF8CE99A, 0xFF74C0FC, 0xFFB197FC),
+    silhouette = Color.White.copy(alpha = 0.035f),
 )
 val LightUnicornPalette = LightPalette.copy(
     accent = Color(0xFF7950F2), onAccent = Color(0xFF111112),
     accentFill = rainbow(0xFFF783AC, 0xFFFFA94D, 0xFFFCC419, 0xFF69DB7C, 0xFF4DABF7, 0xFF9775FA),
+    silhouette = Color.White.copy(alpha = 0.6f),
 )
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }
@@ -165,12 +169,22 @@ fun isAppInDarkTheme(): Boolean {
 fun appAccent(): AccentColor = AppSettings.state.collectAsState().value.accent
 
 @Composable
-fun AlarmoTheme(dark: Boolean = isAppInDarkTheme(), accent: AccentColor = appAccent(), content: @Composable () -> Unit) {
+fun appCustomAccent(): Color = Color(AppSettings.state.collectAsState().value.customAccent)
+
+@Composable
+fun AlarmoTheme(
+    dark: Boolean = isAppInDarkTheme(),
+    accent: AccentColor = appAccent(),
+    custom: Color = appCustomAccent(),
+    content: @Composable () -> Unit,
+) {
     val p = when (accent) {
         AccentColor.MONO -> if (dark) DarkPalette else LightPalette
         AccentColor.ORANGE -> if (dark) DarkOrangePalette else LightOrangePalette
         AccentColor.PINK -> if (dark) DarkPinkPalette else LightPinkPalette
         AccentColor.UNICORN -> if (dark) DarkUnicornPalette else LightUnicornPalette
+        AccentColor.CUSTOM -> (if (dark) DarkPalette else LightPalette)
+            .copy(accent = custom, onAccent = onColorFor(custom), accentFill = SolidColor(custom))
     }
     val scheme = if (dark) darkColorScheme() else lightColorScheme()
     MaterialTheme(

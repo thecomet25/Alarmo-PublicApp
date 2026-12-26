@@ -48,6 +48,7 @@ fun SettingsScreen(onDefaults: () -> Unit, onAdvanced: () -> Unit, onReliability
     val settings by AppSettings.state.collectAsState()
     var themePicker by remember { mutableStateOf(false) }
     var accentPicker by remember { mutableStateOf(false) }
+    var colorWheel by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
     ) {
@@ -100,8 +101,18 @@ fun SettingsScreen(onDefaults: () -> Unit, onAdvanced: () -> Unit, onReliability
         ChoiceDialog(
             "Accent color", AccentColor.entries.toList(), settings.accent,
             label = { it.label },
-            onPick = { accent -> AppSettings.update { it.copy(accent = accent) } },
+            onPick = { accent ->
+                if (accent == AccentColor.CUSTOM) colorWheel = true
+                else AppSettings.update { it.copy(accent = accent) }
+            },
             onDismiss = { accentPicker = false },
+        )
+    }
+    if (colorWheel) {
+        ColorWheelDialog(
+            initial = settings.customAccent,
+            onPick = { argb -> AppSettings.update { it.copy(accent = AccentColor.CUSTOM, customAccent = argb) } },
+            onDismiss = { colorWheel = false },
         )
     }
     if (themePicker) {

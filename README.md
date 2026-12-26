@@ -36,7 +36,7 @@ It's an original app, written from scratch, with a familiar layout: an Alarm tab
   during the restart rings as soon as the phone is back up
 
 **Look**
-- Light and dark themes (dark by default, or match the phone), with a black & white, orange, pink or rainbow unicorn accent
+- Light and dark themes (dark by default, or match the phone), with a black & white, orange, pink or rainbow unicorn accent (faint unicorn silhouettes in the background), or any custom color from a color wheel
 - Outline icons, Inter typeface (SIL Open Font License, see `licenses/`)
 
 **Settings tab**

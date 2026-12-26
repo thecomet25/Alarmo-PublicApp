@@ -23,6 +23,8 @@ import com.alarmo.ui.AlarmEditorScreen
 import com.alarmo.ui.AlarmListScreen
 import com.alarmo.ui.AlarmoTheme
 import com.alarmo.ui.AppColors
+import com.alarmo.ui.appBackground
+import com.alarmo.ui.ColorWheelDialog
 import com.alarmo.ui.MathMissionSheet
 import com.alarmo.ui.QuickAlarmSheet
 import com.alarmo.ui.SettingsScreen
@@ -69,11 +71,12 @@ class ScreenshotTest(private val dark: Boolean, private val accent: AccentColor)
         AlarmRepository.showForPreview(sample)
         paparazzi.snapshot {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides fakeRegistryOwner) {
-                AlarmoTheme(dark, accent) { Box(Modifier.fillMaxSize().background(AppColors.Background)) { content() } }
+                AlarmoTheme(dark, accent) { Box(Modifier.fillMaxSize().appBackground()) { content() } }
             }
         }
     }
 
+    @Test fun colorWheel() = shot { ColorWheelDialog(0xFF4DABF7.toInt(), onPick = {}, onDismiss = {}) }
     @Test fun list() = shot { AlarmListScreen(onEdit = {}, onAdd = {}) }
     @Test fun editor() = shot { AlarmEditorScreen(sample[2].copy(label = "Gym"), defaultsMode = false, onClose = {}) }
     @Test fun mission() = shot { MathMissionSheet(MathMission(), onClose = {}, onComplete = {}, onPreview = {}) }

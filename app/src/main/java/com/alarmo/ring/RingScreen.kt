@@ -1,5 +1,6 @@
 package com.alarmo.ring
 
+import com.alarmo.ui.appBackground
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
@@ -89,7 +90,7 @@ fun RingScreen(
     var inMission by remember { mutableStateOf(false) }
     val mission = alarm.mission
 
-    Column(Modifier.fillMaxSize().background(AppColors.Background)) {
+    Column(Modifier.fillMaxSize().appBackground()) {
         Box(Modifier.weight(1f)) {
             if (inMission && mission != null) {
                 MissionScreen(
@@ -146,7 +147,7 @@ private fun WakeScreen(alarm: Alarm, onSnooze: (() -> Unit)?, buttonText: String
             delay(1000)
         }
     }
-    Box(Modifier.fillMaxSize().background(AppColors.Background).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().appBackground().statusBarsPadding()) {
         Column(
             Modifier.align(Alignment.Center).offset(y = (-36).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
