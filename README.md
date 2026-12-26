@@ -31,6 +31,7 @@ It's an original app, written from scratch, with a familiar layout: an Alarm tab
 - "Start Mission" mutes the alarm while you solve (up to a limit), with a keypad and an idle timer;
   stop answering and the alarm comes back
 - Without a mission, one "Dismiss" tap stops it
+- Optional per-alarm snooze: 1 to 30 minutes, 1 to 5 times; a math alarm skips the math until it rings again (quick alarms never snooze)
 - Survives restarts: alarms are set again before the phone is first unlocked, and an alarm that was due
   during the restart rings as soon as the phone is back up
 
