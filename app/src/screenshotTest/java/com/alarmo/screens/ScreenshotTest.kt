@@ -78,7 +78,7 @@ class ScreenshotTest(private val dark: Boolean, private val accent: AccentColor)
     @Test fun editor() = shot { AlarmEditorScreen(sample[2].copy(label = "Gym"), defaultsMode = false, onClose = {}) }
     @Test fun mission() = shot { MathMissionSheet(MathMission(), onClose = {}, onComplete = {}, onPreview = {}) }
     @Test fun quick() = shot { QuickAlarmSheet(onClose = {}) }
-    @Test fun ringing() = shot { RingScreen(sample[4], preview = true, muted = true, {}, {}, {}, {}) }
+    @Test fun ringing() = shot { RingScreen(sample[4].copy(snooze = true), preview = true, muted = true, {}, {}, {}, {}, onSnooze = {}) }
     @Test fun settings() = shot { SettingsScreen({}, {}, {}) }
     @Test fun advanced() = shot { AdvancedSettingsScreen(onBack = {}) }
 }

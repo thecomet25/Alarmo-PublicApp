@@ -83,6 +83,8 @@ fun RingScreen(
     onMissionAbandoned: () -> Unit,
     onDone: () -> Unit,
     onExitPreview: () -> Unit,
+    /** Shown as a Snooze button when not null. */
+    onSnooze: (() -> Unit)? = null,
 ) {
     var inMission by remember { mutableStateOf(false) }
     val mission = alarm.mission
@@ -100,6 +102,7 @@ fun RingScreen(
             } else {
                 WakeScreen(
                     alarm = alarm,
+                    onSnooze = onSnooze,
                     buttonText = if (mission != null) "Start Mission" else "Dismiss",
                     onButton = {
                         if (mission != null) {
@@ -135,7 +138,7 @@ private val dateFormat = DateTimeFormatter.ofPattern("EEEE, MMMM d")
 private val clockFormat = DateTimeFormatter.ofPattern("h:mm")
 
 @Composable
-private fun WakeScreen(alarm: Alarm, buttonText: String, onButton: () -> Unit) {
+private fun WakeScreen(alarm: Alarm, onSnooze: (() -> Unit)?, buttonText: String, onButton: () -> Unit) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -158,15 +161,27 @@ private fun WakeScreen(alarm: Alarm, buttonText: String, onButton: () -> Unit) {
                 Text(title, color = AppColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Medium)
             }
         }
-        ActionButton(
-            buttonText,
-            modifier = Modifier
+        Column(
+            Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 24.dp),
-            onClick = onButton,
-        )
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (onSnooze != null) {
+                // Snooze and the main button are the same size, so neither is favored.
+                ActionButton(
+                    "Snooze · ${alarm.snoozeMinutes} min",
+                    Modifier.fillMaxWidth().height(72.dp),
+                    color = AppColors.CardRaised, textColor = AppColors.TextPrimary,
+                    onClick = onSnooze,
+                )
+                ActionButton(buttonText, Modifier.fillMaxWidth().height(72.dp), onClick = onButton)
+            } else {
+                ActionButton(buttonText, Modifier.fillMaxWidth(), onClick = onButton)
+            }
+        }
     }
 }
 

@@ -57,6 +57,11 @@ class RingActivity : ComponentActivity() {
                         finish()
                     },
                     onExitPreview = { finish() },
+                    onSnooze = when {
+                        !alarm.canSnooze -> null
+                        preview != null -> ({ finish() })
+                        else -> ({ AlarmService.snooze(this@RingActivity); finish() })
+                    },
                 )
             }
         }
