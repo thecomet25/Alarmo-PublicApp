@@ -14,8 +14,17 @@ class AlarmReceiver : BroadcastReceiver() {
         if (!alarm.enabled) return
 
         AlarmScheduler.rang(context, id)
-        // A one-time alarm turns itself off once it has rung.
-        if (!alarm.repeats) AlarmRepository.update(id) { it.copy(enabled = false, skipAt = null) }
+        // A one-time alarm turns itself off once it has rung (snoozing turns it back on).
+        // Ringing on schedule, rather than from a snooze, starts a fresh count of snoozes.
+        val fromSnooze = alarm.snoozeAt != null
+        AlarmRepository.update(id) {
+            it.copy(
+                enabled = it.enabled && it.repeats,
+                skipAt = if (it.repeats) it.skipAt else null,
+                snoozeAt = null,
+                snoozesUsed = if (fromSnooze) it.snoozesUsed else 0,
+            )
+        }
         AlarmScheduler.rescheduleAll(context, System.currentTimeMillis() + 60_000)
 
         ContextCompat.startForegroundService(context, AlarmService.startIntent(context, id))

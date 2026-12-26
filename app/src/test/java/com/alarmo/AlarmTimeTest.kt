@@ -125,4 +125,27 @@ class AlarmTimeTest {
         assertTrue(!AlarmTime.missedDuringRestart(now + 3 * min, now, 2 * min))    // not due yet
         assertTrue(!AlarmTime.missedDuringRestart(0, now, 2 * min))                // nothing planned
     }
+
+    @Test fun snoozeRingsBeforeTheNextScheduledTime() {
+        val snoozeAt = now.plusMinutes(9).toInstant().toEpochMilli()
+        val a = Alarm(hour = 17, minute = 57, snooze = true, snoozeAt = snoozeAt)
+        assertEquals(now.plusMinutes(9), AlarmTime.nextTrigger(a, now))
+    }
+
+    @Test fun passedSnoozeIsIgnored() {
+        val a = Alarm(hour = 17, minute = 57, snoozeAt = now.minusMinutes(1).toInstant().toEpochMilli())
+        assertEquals(ZonedDateTime.of(2026, 12, 11, 17, 57, 0, 0, zone), AlarmTime.nextTrigger(a, now))
+    }
+
+    @Test fun switchedOffAlarmDoesNotRingFromSnooze() {
+        val a = Alarm(enabled = false, snoozeAt = now.plusMinutes(5).toInstant().toEpochMilli())
+        assertNull(AlarmTime.nextTrigger(a, now))
+    }
+
+    @Test fun snoozeLimitAndQuickAlarms() {
+        assertTrue(Alarm(snooze = true, snoozeLimit = 2, snoozesUsed = 1).canSnooze)
+        assertEquals(false, Alarm(snooze = true, snoozeLimit = 2, snoozesUsed = 2).canSnooze)
+        assertEquals(false, Alarm(snooze = false).canSnooze)
+        assertEquals(false, Alarm(snooze = true, quickAt = 1L).canSnooze)
+    }
 }

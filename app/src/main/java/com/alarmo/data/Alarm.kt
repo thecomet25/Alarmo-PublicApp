@@ -33,6 +33,16 @@ data class Alarm(
     val volume: Float = 1f,
     val vibrate: Boolean = true,
     val gentleWakeSeconds: Int = 30,
+    /** Whether the ring screen offers Snooze; never for quick alarms. */
+    val snooze: Boolean = false,
+    /** Snooze length, 1 to 30 minutes. */
+    val snoozeMinutes: Int = 9,
+    /** How many times in a row it may be snoozed, 1 to 5. */
+    val snoozeLimit: Int = 3,
+    /** Epoch millis a snoozed alarm rings again; null when not snoozed. */
+    val snoozeAt: Long? = null,
+    /** Snoozes used since it last rang on schedule; reset when it is dismissed. */
+    val snoozesUsed: Int = 0,
     /** Epoch millis of a single upcoming ring that should be skipped. */
     val skipAt: Long? = null,
     /**
@@ -43,4 +53,6 @@ data class Alarm(
 ) {
     val repeats: Boolean get() = days.isNotEmpty()
     val isQuick: Boolean get() = quickAt != null
+    /** Whether the ring screen should offer Snooze right now. */
+    val canSnooze: Boolean get() = snooze && !isQuick && snoozesUsed < snoozeLimit
 }

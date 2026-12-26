@@ -78,7 +78,11 @@ class AlarmService : Service() {
             }
             ACTION_MUTE -> setMuted(true)
             ACTION_UNMUTE -> setMuted(false)
-            ACTION_DISMISS -> stopRinging()
+            ACTION_DISMISS -> {
+                alarm?.let { a -> AlarmRepository.update(a.id) { it.copy(snoozesUsed = 0) } }
+                stopRinging()
+            }
+            ACTION_SNOOZE -> snooze()
             else -> if (alarm == null) stopRinging()
         }
         return START_NOT_STICKY
@@ -218,6 +222,18 @@ class AlarmService : Service() {
         wakeLock = null
     }
 
+    /** Stops ringing and sets the alarm to ring again in its snooze length. */
+    private fun snooze() {
+        val current = alarm?.let { AlarmRepository.get(it.id) } ?: return
+        if (!current.canSnooze) return
+        val at = System.currentTimeMillis() + current.snoozeMinutes * 60_000L
+        AlarmRepository.update(current.id) {
+            it.copy(enabled = true, snoozeAt = at, snoozesUsed = it.snoozesUsed + 1)
+        }
+        stopRinging()
+        AlarmScheduler.rescheduleAll(this)
+    }
+
     private fun stopRinging() {
         // A quick alarm is single-use: once it's done ringing it disappears from the list.
         alarm?.takeIf { it.isQuick }?.let {
@@ -246,6 +262,7 @@ class AlarmService : Service() {
         private const val ACTION_MUTE = "com.alarmo.MUTE"
         private const val ACTION_UNMUTE = "com.alarmo.UNMUTE"
         private const val ACTION_DISMISS = "com.alarmo.DISMISS"
+        private const val ACTION_SNOOZE = "com.alarmo.SNOOZE"
         private const val EXTRA_ID = "alarm_id"
         private const val MIN_RAMP = 0.05f
 
@@ -255,6 +272,7 @@ class AlarmService : Service() {
         fun mute(context: Context) = send(context, ACTION_MUTE)
         fun unmute(context: Context) = send(context, ACTION_UNMUTE)
         fun dismiss(context: Context) = send(context, ACTION_DISMISS)
+        fun snooze(context: Context) = send(context, ACTION_SNOOZE)
 
         private fun send(context: Context, action: String) {
             if (RingSession.state.value == null && action != ACTION_DISMISS) return

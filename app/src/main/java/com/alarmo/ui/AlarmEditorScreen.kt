@@ -1,5 +1,10 @@
 package com.alarmo.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Snooze
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -129,6 +134,7 @@ fun AlarmEditorScreen(initial: Alarm, defaultsMode: Boolean, onClose: () -> Unit
                 }
                 MissionSection(draft.mission, onOpen = { missionOpen = true }, onRemove = { draft = draft.copy(mission = null) })
                 SoundSection(draft) { draft = it }
+                SnoozeSection(draft) { draft = it }
                 Spacer(Modifier.height(110.dp))
             }
         }
@@ -136,9 +142,9 @@ fun AlarmEditorScreen(initial: Alarm, defaultsMode: Boolean, onClose: () -> Unit
         BottomFade(Modifier.align(Alignment.BottomCenter)) {
         ActionButton("Save", modifier = Modifier.fillMaxWidth()) {
             if (defaultsMode) {
-                AppSettings.update { it.copy(defaults = draft.copy(id = 0, skipAt = null, label = "")) }
+                AppSettings.update { it.copy(defaults = draft.copy(id = 0, skipAt = null, label = "", snoozeAt = null, snoozesUsed = 0)) }
             } else {
-                AlarmRepository.save(draft.copy(enabled = true, skipAt = null))
+                AlarmRepository.save(draft.copy(enabled = true, skipAt = null, snoozeAt = null, snoozesUsed = 0))
                 AlarmScheduler.rescheduleAll(context)
             }
             onClose()
@@ -399,6 +405,54 @@ private fun SoundSection(draft: Alarm, onChange: (Alarm) -> Unit) {
                         onClick = { onChange(draft.copy(gentleWakeSeconds = secs)); gentleMenu = false },
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SnoozeSection(draft: Alarm, onChange: (Alarm) -> Unit) {
+    SectionHeader("Snooze")
+    SectionCard {
+        SettingRow(
+            "Snooze", subtitle = if (draft.snooze) null else "Off: the alarm can only be dismissed",
+            icon = Icons.Outlined.Snooze, checked = draft.snooze,
+            onClick = { onChange(draft.copy(snooze = !draft.snooze)) },
+        )
+        if (draft.snooze) {
+            Divider()
+            ChoiceRow(
+                "Snooze length", Icons.Outlined.Timer, (1..30).toList(), draft.snoozeMinutes,
+                label = { "$it min" },
+            ) { onChange(draft.copy(snoozeMinutes = it)) }
+            Divider()
+            ChoiceRow(
+                "Snoozes allowed", Icons.Outlined.Repeat, (1..5).toList(), draft.snoozeLimit,
+                label = { if (it == 1) "1 time" else "$it times" },
+            ) { onChange(draft.copy(snoozeLimit = it)) }
+        }
+    }
+}
+
+/** A row showing the current value that opens a dropdown of [options]. */
+@Composable
+private fun <T> ChoiceRow(title: String, icon: ImageVector, options: List<T>, current: T, label: (T) -> String, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SettingRow(title, icon = icon, value = label(current), onClick = { open = true })
+        DropdownMenu(
+            expanded = open, onDismissRequest = { open = false },
+            containerColor = AppColors.CardRaised, shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.align(Alignment.CenterEnd).heightIn(max = 360.dp),
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(label(option), color = AppColors.TextPrimary) },
+                    trailingIcon = if (option == current) {
+                        { Icon(Icons.Outlined.Check, null, tint = AppColors.TextPrimary, modifier = Modifier.size(18.dp)) }
+                    } else null,
+                    onClick = { onPick(option); open = false },
+                )
             }
         }
     }

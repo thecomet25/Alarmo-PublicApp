@@ -267,6 +267,18 @@ private fun AlarmCard(alarm: Alarm, now: Long, onClick: () -> Unit, modifier: Mo
                     Text(caption, color = AppColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 }
             }
+            if (alarm.enabled && alarm.snoozeAt != null && alarm.snoozeAt > System.currentTimeMillis()) {
+                val until = Instant.ofEpochMilli(alarm.snoozeAt).atZone(ZoneId.systemDefault())
+                Text(
+                    "Snoozed until ${until.format(DateTimeFormatter.ofPattern("h:mm a"))}",
+                    color = AppColors.TextSecondary, fontSize = 13.sp,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(AppColors.CardRaised)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
             if (alarm.enabled && alarm.skipAt != null) {
                 val skipped = Instant.ofEpochMilli(alarm.skipAt).atZone(ZoneId.systemDefault())
                 Text(
@@ -284,7 +296,7 @@ private fun AlarmCard(alarm: Alarm, now: Long, onClick: () -> Unit, modifier: Mo
         Box(Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 2.dp)) {
             AlarmoSwitch(alarm.enabled) { on ->
                 if (alarm.isQuick && !on) AlarmRepository.delete(alarm.id)
-                else AlarmRepository.update(alarm.id) { it.copy(enabled = on, skipAt = null) }
+                else AlarmRepository.update(alarm.id) { it.copy(enabled = on, skipAt = null, snoozeAt = null, snoozesUsed = 0) }
                 AlarmScheduler.rescheduleAll(context)
             }
         }

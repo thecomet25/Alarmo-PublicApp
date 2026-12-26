@@ -21,9 +21,12 @@ object AlarmTime {
         error("No occurrence found for $alarm")
     }
 
-    /** When [alarm] will actually ring next, honouring "skip once"; null if it is off. */
+    /** When [alarm] will actually ring next, honouring snooze and "skip once"; null if it is off. */
     fun nextTrigger(alarm: Alarm, now: ZonedDateTime): ZonedDateTime? {
         if (!alarm.enabled) return null
+        alarm.snoozeAt?.let { at ->
+            if (at > now.toInstant().toEpochMilli()) return ZonedDateTime.ofInstant(Instant.ofEpochMilli(at), now.zone)
+        }
         alarm.quickAt?.let { at ->
             val nowMillis = now.toInstant().toEpochMilli()
             return if (at > nowMillis) ZonedDateTime.ofInstant(Instant.ofEpochMilli(at), now.zone) else null
