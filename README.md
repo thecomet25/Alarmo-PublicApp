@@ -1,7 +1,8 @@
 # Alarmo
 
 A personal, no-fluff alarm clock for Android: alarms, a math wake-up mission, and settings. Nothing else.
-No sleep tracking, no "morning" feed, no reports, no ads, no accounts, no network access.
+No sleep tracking, no "morning" feed, no reports, no ads, no accounts. The only network use is a check, every few hours,
+for a newer build on GitHub (it asks GitHub for the latest build number; nothing about you or your alarms is sent).
 
 It's an original app, written from scratch, with a familiar layout: an Alarm tab and a Settings tab.
 
@@ -15,6 +16,11 @@ It's an original app, written from scratch, with a familiar layout: an Alarm tab
 - Quick alarm: tap +1 / +5 / +10 / +15 / +30 min or +1 hour (up to 24 h), and it rings exactly that long
   from now. It remembers your last sound, volume and vibration, can't be edited, and deletes itself after ringing
 - A banner warns if a permission alarms need has been switched off
+- When a newer build is out, a card offers it with a Download button; after updating, "What's new" shows once
+- Linked alarms (Settings › Advanced, off by default): ⋮ › Link to alarm above joins alarms into a group shown
+  indented under its first alarm, with a tag to fold them away. Moving one moves it and the ones after it by the same
+  amount; whichever ends up earliest leads. Linked alarms repeat with the first; switches, skip once, sound and snooze
+  stay their own
 
 **Alarm editor**
 - Alarm name

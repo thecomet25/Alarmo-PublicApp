@@ -1,5 +1,8 @@
 package com.alarmo.ui
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.outlined.Link
+import com.alarmo.alarm.AlarmLinks
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.Repeat
@@ -103,6 +106,11 @@ fun AlarmEditorScreen(initial: Alarm, defaultsMode: Boolean, onClose: () -> Unit
     var missionOpen by remember { mutableStateOf(false) }
     val now = rememberNow()
 
+    val allAlarms by AlarmRepository.alarms.collectAsState()
+    val linking = AppSettings.state.collectAsState().value.linkedAlarms
+    val stored = allAlarms.firstOrNull { it.id == initial.id }
+    val inGroup = !defaultsMode && linking && stored != null && AlarmLinks.groupId(allAlarms, stored) != null
+
     Box(Modifier.screen()) {
         Column(Modifier.fillMaxSize()) {
             TopBar(
@@ -119,6 +127,7 @@ fun AlarmEditorScreen(initial: Alarm, defaultsMode: Boolean, onClose: () -> Unit
             ) {
                 if (!defaultsMode) {
                     LabelField(draft.label) { draft = draft.copy(label = it) }
+
                     val trigger = AlarmTime.nextTrigger(draft.copy(enabled = true, skipAt = null), now)
                     Text(
                         trigger?.let { AlarmTime.ringInText(it, now) } ?: "",
@@ -130,7 +139,10 @@ fun AlarmEditorScreen(initial: Alarm, defaultsMode: Boolean, onClose: () -> Unit
                         val (h, m) = change(draft.hour, draft.minute)
                         draft = draft.copy(hour = h, minute = m)
                     }
-                    RepeatSection(draft.days) { draft = draft.copy(days = it) }
+                    if (inGroup) LinkNote(allAlarms, draft)
+                    val first = if (inGroup) stored?.linkedTo?.let { id -> allAlarms.firstOrNull { it.id == id } } else null
+                    if (first != null) RepeatsWithNote(first)
+                    else RepeatSection(draft.days) { draft = draft.copy(days = it) }
                 }
                 MissionSection(draft.mission, onOpen = { missionOpen = true }, onRemove = { draft = draft.copy(mission = null) })
                 SoundSection(draft) { draft = it }
@@ -142,9 +154,12 @@ fun AlarmEditorScreen(initial: Alarm, defaultsMode: Boolean, onClose: () -> Unit
         BottomFade(Modifier.align(Alignment.BottomCenter)) {
         ActionButton("Save", modifier = Modifier.fillMaxWidth()) {
             if (defaultsMode) {
-                AppSettings.update { it.copy(defaults = draft.copy(id = 0, skipAt = null, label = "", snoozeAt = null, snoozesUsed = 0)) }
+                AppSettings.update { it.copy(defaults = draft.copy(id = 0, skipAt = null, label = "", snoozeAt = null, snoozesUsed = 0, linkedTo = null, linkOpen = true)) }
             } else {
-                AlarmRepository.save(draft.copy(enabled = true, skipAt = null, snoozeAt = null, snoozesUsed = 0))
+                val saved = draft.copy(enabled = true, skipAt = null, snoozeAt = null, snoozesUsed = 0)
+                // A linked alarm moves the alarms after it (all of them, if it's the first).
+                if (inGroup) AlarmRepository.saveAll(AlarmLinks.retime(AlarmRepository.alarms.value, saved))
+                else AlarmRepository.save(saved)
                 AlarmScheduler.rescheduleAll(context)
             }
             onClose()
@@ -452,6 +467,65 @@ private fun <T> ChoiceRow(title: String, icon: ImageVector, options: List<T>, cu
                         { Icon(Icons.Outlined.Check, null, tint = AppColors.TextPrimary, modifier = Modifier.size(18.dp)) }
                     } else null,
                     onClick = { onPick(option); open = false },
+                )
+            }
+        }
+    }
+}
+
+/** Previews how the linked alarms will move when this one is saved: "4:54 AM → 5:04 AM". */
+@Composable
+private fun LinkNote(all: List<Alarm>, draft: Alarm) {
+    val before = all.associateBy { it.id }
+    val after = AlarmLinks.retime(all, draft)
+    val moves = after.filter { it.id != draft.id }.mapNotNull { a ->
+        val old = before[a.id] ?: return@mapNotNull null
+        if (old.hour == a.hour && old.minute == a.minute) null
+        else formatTime(old.hour, old.minute) + "  \u2192  " + formatTime(a.hour, a.minute)
+    }
+    val wasFirst = before[draft.id]?.linkedTo == null
+    val becomesFirst = !wasFirst && after.firstOrNull { it.id == draft.id }?.linkedTo == null
+    val delta = AlarmLinks.minuteOf(draft) - (before[draft.id]?.let { AlarmLinks.minuteOf(it) } ?: AlarmLinks.minuteOf(draft))
+    Column(
+        Modifier
+            .padding(top = 18.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(AppColors.Card)
+            .border(1.dp, AppColors.Accent.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Link, null, tint = AppColors.Accent, modifier = Modifier.size(18.dp))
+            val headline = when {
+                moves.isEmpty() && delta == 0 -> if (wasFirst) "Linked: moving this moves the rest" else "Linked: moving this moves the ones after it"
+                moves.isEmpty() -> "No linked alarms after this one move"
+                else -> "Linked alarms move with it"
+            }
+            Text(headline, color = AppColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp))
+        }
+        moves.forEach {
+            Text(it, color = AppColors.TextSecondary, fontSize = 15.sp, modifier = Modifier.padding(start = 26.dp, top = 6.dp))
+        }
+        if (becomesFirst) {
+            Text("This becomes the first alarm", color = AppColors.TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(start = 26.dp, top = 8.dp))
+        }
+    }
+}
+
+/** A linked alarm repeats on its first alarm's days. */
+@Composable
+private fun RepeatsWithNote(first: Alarm) {
+    SectionHeader("Repeat")
+    SectionCard {
+        // Not a button: the days are changed on the first alarm.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Link, null, tint = AppColors.TextSecondary, modifier = Modifier.size(22.dp))
+            Column(Modifier.padding(start = 18.dp)) {
+                Text(AlarmTime.repeatSummary(first.days), color = AppColors.TextPrimary, fontSize = 16.sp)
+                Text(
+                    "Same days as the first alarm (${formatTime(first.hour, first.minute)})",
+                    color = AppColors.TextSecondary, fontSize = 13.sp,
                 )
             }
         }

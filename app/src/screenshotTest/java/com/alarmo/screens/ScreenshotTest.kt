@@ -1,5 +1,9 @@
 package com.alarmo.screens
 
+import com.alarmo.update.Changelog
+import com.alarmo.ui.WhatsNewDialog
+import com.alarmo.data.Settings
+import com.alarmo.data.AppSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,8 +71,17 @@ class ScreenshotTest(private val dark: Boolean, private val accent: AccentColor)
         Alarm(id = 5, hour = 16, minute = 39, enabled = false, mission = null),
     )
 
-    private fun shot(content: @Composable () -> Unit) {
-        AlarmRepository.showForPreview(sample)
+    private val morning = listOf(
+        Alarm(id = 1, hour = 4, minute = 50, days = daily, mission = null),
+        Alarm(id = 2, hour = 4, minute = 54, days = daily, mission = null, linkedTo = 1),
+        Alarm(id = 3, hour = 4, minute = 59, days = daily, mission = MathMission(), linkedTo = 1),
+        Alarm(id = 4, hour = 17, minute = 57, days = setOf(3, 6), label = "Tower", mission = null, enabled = false),
+    )
+    private val linkedOn = Settings(accent = accent, linkedAlarms = true, latestBuild = 99)
+
+    private fun shot(alarms: List<Alarm> = sample, settings: Settings = Settings(accent = accent), content: @Composable () -> Unit) {
+        AlarmRepository.showForPreview(alarms)
+        AppSettings.showForPreview(settings)
         paparazzi.snapshot {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides fakeRegistryOwner) {
                 AlarmoTheme(dark, accent) { Box(Modifier.fillMaxSize().appBackground()) { content() } }
@@ -77,6 +90,12 @@ class ScreenshotTest(private val dark: Boolean, private val accent: AccentColor)
     }
 
     @Test fun colorWheel() = shot { ColorWheelDialog(0xFF4DABF7.toInt(), onPick = {}, onDismiss = {}) }
+    @Test fun listLinked() = shot(morning, linkedOn) { AlarmListScreen(onEdit = {}, onAdd = {}) }
+    @Test fun listLinkedClosed() = shot(morning.map { if (it.id == 1) it.copy(linkOpen = false) else it }, linkedOn.copy(latestBuild = 0)) {
+        AlarmListScreen(onEdit = {}, onAdd = {})
+    }
+    @Test fun editorLinked() = shot(morning, linkedOn) { AlarmEditorScreen(morning[1].copy(minute = 40), defaultsMode = false, onClose = {}) }
+    @Test fun whatsNew() = shot { WhatsNewDialog(Changelog.entries) {} }
     @Test fun list() = shot { AlarmListScreen(onEdit = {}, onAdd = {}) }
     @Test fun editor() = shot { AlarmEditorScreen(sample[2].copy(label = "Gym"), defaultsMode = false, onClose = {}) }
     @Test fun mission() = shot { MathMissionSheet(MathMission(), onClose = {}, onComplete = {}, onPreview = {}) }

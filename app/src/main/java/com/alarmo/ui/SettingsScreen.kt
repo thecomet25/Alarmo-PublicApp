@@ -1,5 +1,11 @@
 package com.alarmo.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.material.icons.outlined.SystemUpdate
+import com.alarmo.update.Changelog
+import com.alarmo.update.Updates
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -49,6 +55,9 @@ fun SettingsScreen(onDefaults: () -> Unit, onAdvanced: () -> Unit, onReliability
     var themePicker by remember { mutableStateOf(false) }
     var accentPicker by remember { mutableStateOf(false) }
     var colorWheel by remember { mutableStateOf(false) }
+    var whatsNew by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
     ) {
@@ -64,7 +73,7 @@ fun SettingsScreen(onDefaults: () -> Unit, onAdvanced: () -> Unit, onReliability
             )
             Divider()
             SettingRow(
-                "Advanced", subtitle = "Auto dismiss, muting, notification",
+                "Advanced", subtitle = "Auto dismiss, muting, linked alarms",
                 icon = Icons.Outlined.SettingsSuggest, onClick = onAdvanced,
             )
         }
@@ -91,6 +100,28 @@ fun SettingsScreen(onDefaults: () -> Unit, onAdvanced: () -> Unit, onReliability
                 onClick = onReliability,
             )
         }
+        SectionHeader("About")
+        SectionCard {
+            val newer = Updates.available(context, settings.copy(updateDismissed = 0))
+            SettingRow(
+                "Updates",
+                subtitle = "Build ${Updates.installedBuild(context)} installed",
+                icon = Icons.Outlined.SystemUpdate,
+                value = when {
+                    checking -> "Checking…"
+                    newer -> "Build ${settings.latestBuild} available"
+                    settings.updateCheckedAt == 0L -> "Check now"
+                    else -> "Up to date"
+                },
+                valueColor = if (newer) AppColors.Accent else AppColors.TextSecondary,
+                onClick = {
+                    if (newer) Updates.download(context)
+                    else scope.launch { checking = true; Updates.check(force = true); checking = false }
+                },
+            )
+            Divider()
+            SettingRow("What's new", icon = Icons.Outlined.NewReleases, onClick = { whatsNew = true })
+        }
         Text(
             "Alarmo ${BuildConfigInfo.versionName(context)}",
             color = AppColors.TextDisabled, fontSize = 13.sp,
@@ -108,6 +139,7 @@ fun SettingsScreen(onDefaults: () -> Unit, onAdvanced: () -> Unit, onReliability
             onDismiss = { accentPicker = false },
         )
     }
+    if (whatsNew) WhatsNewDialog(Changelog.unseen(0)) { whatsNew = false }
     if (colorWheel) {
         ColorWheelDialog(
             initial = settings.customAccent,
@@ -153,6 +185,15 @@ fun AdvancedSettingsScreen(onBack: () -> Unit) {
                     subtitle = "Stop ringing if ignored",
                     value = if (settings.autoDismissMinutes == 0) "Never" else "${settings.autoDismissMinutes} minutes",
                     onClick = { picker = "dismiss" },
+                )
+            }
+            SectionHeader("Linked alarms")
+            SectionCard {
+                SettingRow(
+                    "Linked alarms",
+                    subtitle = "Link with ⋮ › Link to alarm above. Moving one moves the ones after it.",
+                    checked = settings.linkedAlarms,
+                    onClick = { AppSettings.update { it.copy(linkedAlarms = !it.linkedAlarms) } },
                 )
             }
             SectionHeader("Mission")

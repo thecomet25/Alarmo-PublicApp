@@ -33,6 +33,15 @@ data class Settings(
     val defaults: Alarm = Alarm(),
     /** The last quick alarm's sound, volume and vibrate, so the sheet opens that way. Null until the first one. */
     val lastQuickSound: Alarm? = null,
+    /** Advanced: link alarms so moving one moves the ones after it. */
+    val linkedAlarms: Boolean = false,
+    /** Newest build seen on GitHub, and when it was last checked (epoch millis). */
+    val latestBuild: Int = 0,
+    val updateCheckedAt: Long = 0,
+    /** A build whose "update available" card was put off with Later. */
+    val updateDismissed: Int = 0,
+    /** Newest "What's new" entry already shown. */
+    val changelogSeen: Int = 0,
 )
 
 object AppSettings {
@@ -57,7 +66,10 @@ object AppSettings {
     @Synchronized
     fun update(change: (Settings) -> Settings) {
         val next = change(_state.value)
-        prefs.edit().putString("settings", json.encodeToString(next)).apply()
+        if (::prefs.isInitialized) prefs.edit().putString("settings", json.encodeToString(next)).apply()
         _state.value = next
     }
+
+    /** Shows [settings] without touching storage. Only for screenshot tests. */
+    fun showForPreview(settings: Settings) { _state.value = settings }
 }

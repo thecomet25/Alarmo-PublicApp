@@ -49,6 +49,14 @@ object AlarmRepository {
         return stored
     }
 
+    /** Replaces several existing alarms at once (a linked group moving together). */
+    @Synchronized
+    fun saveAll(changed: List<Alarm>) {
+        if (changed.isEmpty()) return
+        val byId = changed.associateBy { it.id }
+        write(_alarms.value.map { byId[it.id] ?: it })
+    }
+
     @Synchronized
     fun update(id: Int, change: (Alarm) -> Alarm) {
         val current = _alarms.value

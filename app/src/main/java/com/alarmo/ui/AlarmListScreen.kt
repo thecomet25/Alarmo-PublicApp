@@ -1,5 +1,22 @@
 package com.alarmo.ui
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.outlined.SystemUpdate
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.Link
+import com.alarmo.update.Updates
+import com.alarmo.data.AppSettings
+import com.alarmo.alarm.AlarmLinks
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -80,6 +97,8 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun AlarmListScreen(onEdit: (Alarm) -> Unit, onAdd: () -> Unit, onFixPermissions: () -> Unit = {}) {
     val alarms by AlarmRepository.alarms.collectAsState()
+    val settings by AppSettings.state.collectAsState()
+    val rows = remember(alarms, settings.linkedAlarms) { cardRows(alarms, settings.linkedAlarms) }
     val now = rememberNow()
     val next = remember(alarms, now) { AlarmScheduler.nextRing(now) }
     var addMenu by remember { mutableStateOf(false) }
@@ -88,8 +107,11 @@ fun AlarmListScreen(onEdit: (Alarm) -> Unit, onAdd: () -> Unit, onFixPermissions
     // so re-check every time the list comes back into view.
     val context = LocalContext.current
     var problems by remember { mutableStateOf(emptyList<String>()) }
+    val preview = LocalInspectionMode.current
+    val scope = rememberCoroutineScope()
     LifecycleResumeEffect(Unit) {
         problems = runCatching { reliabilityProblems(context) }.getOrDefault(emptyList())
+        if (!preview) scope.launch { Updates.check() }
         onPauseOrDispose {}
     }
 
@@ -117,6 +139,9 @@ fun AlarmListScreen(onEdit: (Alarm) -> Unit, onAdd: () -> Unit, onFixPermissions
             if (problems.isNotEmpty()) {
                 item { PermissionBanner(problems, onFixPermissions) }
             }
+            if (Updates.available(context, settings)) {
+                item { UpdateBanner(settings.latestBuild) }
+            }
             if (alarms.isEmpty()) {
                 item {
                     Text(
@@ -126,8 +151,11 @@ fun AlarmListScreen(onEdit: (Alarm) -> Unit, onAdd: () -> Unit, onFixPermissions
                     )
                 }
             }
-            items(alarms, key = { it.id }) { alarm ->
-                AlarmCard(alarm, now, onClick = { onEdit(alarm) }, modifier = Modifier.animateItem())
+            items(rows, key = { it.alarm.id }) { row ->
+                AlarmCard(
+                    row.alarm, now, onClick = { onEdit(row.alarm) }, modifier = Modifier.animateItem(),
+                    role = row.role, above = row.above, linking = settings.linkedAlarms,
+                )
             }
         }
 
@@ -223,9 +251,62 @@ private fun dayWord(date: java.time.LocalDate): String {
     }
 }
 
+/** How a card sits in a linked group (see [AlarmLinks]). */
+sealed interface LinkRole {
+    data object None : LinkRole
+    /** A group's first alarm, with the dropdown for the rest. */
+    data class First(val linked: List<Alarm>, val open: Boolean) : LinkRole
+    /** A linked alarm, [gap] minutes after the first: drawn smaller and indented. */
+    data class Linked(val gap: Int) : LinkRole
+}
+
+private data class CardRow(val alarm: Alarm, val role: LinkRole, val above: Alarm?)
+
+/** The cards in order. With linking on, each group shows under its first alarm. */
+private fun cardRows(alarms: List<Alarm>, linking: Boolean): List<CardRow> {
+    val out = mutableListOf<CardRow>()
+    fun add(alarm: Alarm, role: LinkRole) { out += CardRow(alarm, role, out.lastOrNull()?.alarm) }
+    for (alarm in alarms) {
+        val group = if (linking && !alarm.isQuick) AlarmLinks.groupId(alarms, alarm) else null
+        when (group) {
+            null -> add(alarm, LinkRole.None)
+            alarm.id -> {
+                val linked = AlarmLinks.members(alarms, group).drop(1)
+                add(alarm, LinkRole.First(linked, alarm.linkOpen))
+                if (alarm.linkOpen) linked.forEach { add(it, LinkRole.Linked(AlarmLinks.offset(alarm, it))) }
+            }
+            else -> Unit // shown under its first alarm
+        }
+    }
+    return out
+}
+
 @Composable
-private fun AlarmCard(alarm: Alarm, now: Long, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AlarmCard(
+    alarm: Alarm, now: Long, onClick: () -> Unit, modifier: Modifier = Modifier,
+    role: LinkRole = LinkRole.None, above: Alarm? = null, linking: Boolean = false,
+) {
+    if (role is LinkRole.Linked) {
+        // Indented, with a thin accent rail tying it to the alarm above.
+        Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Box(
+                Modifier.padding(start = 14.dp, end = 12.dp).width(2.dp).fillMaxHeight()
+                    .clip(RoundedCornerShape(1.dp)).background(AppColors.Accent.copy(alpha = 0.5f)),
+            )
+            AlarmCardBody(alarm, now, onClick, Modifier.weight(1f), role, above, linking)
+        }
+    } else {
+        AlarmCardBody(alarm, now, onClick, modifier, role, above, linking)
+    }
+}
+
+@Composable
+private fun AlarmCardBody(
+    alarm: Alarm, now: Long, onClick: () -> Unit, modifier: Modifier,
+    role: LinkRole, above: Alarm?, linking: Boolean,
+) {
     val context = LocalContext.current
+    val linked = role is LinkRole.Linked
     val dim by animateFloatAsState(if (alarm.enabled) 1f else 0.38f, label = "dim")
     var menuOpen by remember { mutableStateOf(false) }
     val (clock, amPm) = formatTime(alarm.hour, alarm.minute).split(" ").let { it[0] to it.getOrElse(1) { "" } }
@@ -237,15 +318,16 @@ private fun AlarmCard(alarm: Alarm, now: Long, onClick: () -> Unit, modifier: Mo
             .background(AppColors.Card)
             .clickable(enabled = !alarm.isQuick, onClick = onClick)
             .animateContentSize()
-            .padding(start = 22.dp, end = 12.dp, top = 18.dp, bottom = 16.dp),
+            .padding(start = 22.dp, end = 12.dp, top = if (linked) 12.dp else 18.dp, bottom = if (linked) 10.dp else 16.dp),
     ) {
         Column(Modifier.alpha(dim).padding(end = 64.dp)) {
-            DayLetters(alarm)
+            // Linked alarms repeat with their first alarm, so they show their gap instead.
+            if (!linked) DayLetters(alarm)
             Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 2.dp)) {
-                Text(clock, color = AppColors.TextPrimary, style = ClockStyle, fontSize = 52.sp)
+                Text(clock, color = AppColors.TextPrimary, style = ClockStyle, fontSize = if (linked) 40.sp else 52.sp)
                 Text(
-                    amPm, color = AppColors.TextSecondary, fontSize = 18.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
+                    amPm, color = AppColors.TextSecondary, fontSize = if (linked) 15.sp else 18.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(start = 6.dp, bottom = if (linked) 7.dp else 10.dp),
                 )
                 if (alarm.mission != null) {
                     Icon(
@@ -253,6 +335,9 @@ private fun AlarmCard(alarm: Alarm, now: Long, onClick: () -> Unit, modifier: Mo
                         modifier = Modifier.padding(start = 12.dp, bottom = 13.dp).size(18.dp),
                     )
                 }
+            }
+            if (role is LinkRole.Linked) {
+                Text(AlarmLinks.gapText(role.gap), color = AppColors.TextSecondary, fontSize = 13.sp)
             }
             val caption = when {
                 alarm.isQuick -> "Quick alarm"
@@ -279,6 +364,9 @@ private fun AlarmCard(alarm: Alarm, now: Long, onClick: () -> Unit, modifier: Mo
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }
+            if (role is LinkRole.First && role.linked.isNotEmpty()) {
+                LinkTag(alarm, role)
+            }
             if (alarm.enabled && alarm.skipAt != null) {
                 val skipped = Instant.ofEpochMilli(alarm.skipAt).atZone(ZoneId.systemDefault())
                 Text(
@@ -304,7 +392,7 @@ private fun AlarmCard(alarm: Alarm, now: Long, onClick: () -> Unit, modifier: Mo
             IconButton(onClick = { menuOpen = true }) {
                 Icon(Icons.Outlined.MoreVert, "More", tint = AppColors.TextSecondary)
             }
-            AlarmMenu(alarm, now, menuOpen, onDismiss = { menuOpen = false }, context = context)
+            AlarmMenu(alarm, now, menuOpen, onDismiss = { menuOpen = false }, context = context, above = above, linking = linking)
         }
     }
 }
@@ -334,8 +422,36 @@ private fun DayLetters(alarm: Alarm) {
     }
 }
 
+/** "🔗 2 linked ⌃" when open, "🔗 4:54 · 4:59 ⌄" when closed; tapping folds the group. */
 @Composable
-private fun AlarmMenu(alarm: Alarm, now: Long, open: Boolean, onDismiss: () -> Unit, context: Context) {
+private fun LinkTag(alarm: Alarm, role: LinkRole.First) {
+    val text = if (role.open) "${role.linked.size} linked"
+    else role.linked.joinToString(" \u00b7 ") { formatTime(it.hour, it.minute).substringBefore(" ") }
+    Row(
+        Modifier
+            .padding(top = 8.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(AppColors.CardRaised)
+            .clickable { AlarmRepository.update(alarm.id) { it.copy(linkOpen = !role.open) } }
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .semantics { stateDescription = if (role.open) "Linked alarms shown" else "Linked alarms hidden" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Link, null, tint = AppColors.Accent, modifier = Modifier.size(16.dp))
+        Text(text, color = AppColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
+        Icon(
+            if (role.open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+            if (role.open) "Hide linked alarms" else "Show linked alarms",
+            tint = AppColors.TextSecondary, modifier = Modifier.padding(start = 4.dp).size(18.dp),
+        )
+    }
+}
+
+@Composable
+private fun AlarmMenu(
+    alarm: Alarm, now: Long, open: Boolean, onDismiss: () -> Unit, context: Context,
+    above: Alarm? = null, linking: Boolean = false,
+) {
     DropdownMenu(
         expanded = open,
         onDismissRequest = onDismiss,
@@ -356,6 +472,8 @@ private fun AlarmMenu(alarm: Alarm, now: Long, open: Boolean, onDismiss: () -> U
 
         item("Delete", Icons.Outlined.Delete, destructive = true) {
             AlarmRepository.delete(alarm.id)
+            // If it led a linked group, the next alarm leads the rest.
+            AlarmRepository.saveAll(AlarmLinks.afterDelete(AlarmRepository.alarms.value, alarm))
             AlarmScheduler.rescheduleAll(context)
         }
         item("Preview alarm", Icons.Outlined.PlayCircle) {
@@ -376,9 +494,57 @@ private fun AlarmMenu(alarm: Alarm, now: Long, open: Boolean, onDismiss: () -> U
             }
         }
         item("Duplicate alarm", Icons.Outlined.ContentCopy) {
-            AlarmRepository.save(alarm.copy(id = 0, skipAt = null))
+            AlarmRepository.save(alarm.copy(id = 0, skipAt = null, linkedTo = null, linkOpen = true))
             AlarmScheduler.rescheduleAll(context)
         }
+        if (linking) {
+            val all = AlarmRepository.alarms.value
+            val group = AlarmLinks.groupId(all, alarm)
+            val aboveGroup = above?.let { AlarmLinks.groupId(all, it) ?: it.id }
+            if (above != null && !above.isQuick && alarm.linkedTo == null && aboveGroup != group) {
+                item("Link to alarm above", Icons.Outlined.Link) {
+                    AlarmRepository.saveAll(AlarmLinks.link(AlarmRepository.alarms.value, alarm, above))
+                    AlarmScheduler.rescheduleAll(context)
+                }
+            }
+            if (group != null) {
+                item("Unlink", Icons.Outlined.LinkOff) {
+                    AlarmRepository.saveAll(AlarmLinks.unlink(AlarmRepository.alarms.value, alarm))
+                    AlarmScheduler.rescheduleAll(context)
+                }
+                if (group == alarm.id) {
+                    item("Unlink all", Icons.Outlined.LinkOff) {
+                        AlarmRepository.saveAll(AlarmLinks.unlinkAll(AlarmRepository.alarms.value, alarm))
+                        AlarmScheduler.rescheduleAll(context)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A newer build is on GitHub: a big button to get it, or put it off until the next one. */
+@Composable
+private fun UpdateBanner(latest: Int) {
+    val context = LocalContext.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(AppColors.Card)
+            .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.SystemUpdate, null, tint = AppColors.Accent, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text("Build $latest is ready", color = AppColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text("You have build ${Updates.installedBuild(context)}.", color = AppColors.TextSecondary, fontSize = 13.sp)
+            }
+            TextButton(onClick = { AppSettings.update { it.copy(updateDismissed = latest) } }) {
+                Text("Later", color = AppColors.TextSecondary)
+            }
+        }
+        ActionButton("Download update", Modifier.fillMaxWidth().padding(top = 12.dp)) { Updates.download(context) }
     }
 }
 

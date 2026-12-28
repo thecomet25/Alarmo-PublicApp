@@ -43,6 +43,10 @@ data class Alarm(
     val snoozeAt: Long? = null,
     /** Snoozes used since it last rang on schedule; reset when it is dismissed. */
     val snoozesUsed: Int = 0,
+    /** For a linked alarm: the id of its group's first alarm. Null for the first, or unlinked. */
+    val linkedTo: Int? = null,
+    /** On a group's first alarm: whether its linked alarms are shown (the dropdown is open). */
+    val linkOpen: Boolean = true,
     /** Epoch millis of a single upcoming ring that should be skipped. */
     val skipAt: Long? = null,
     /**

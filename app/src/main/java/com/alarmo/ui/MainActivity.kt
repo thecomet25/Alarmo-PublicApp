@@ -1,5 +1,10 @@
 package com.alarmo.ui
 
+import androidx.compose.runtime.collectAsState
+import com.alarmo.update.Changelog
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import com.alarmo.ring.RingActivity
 import com.alarmo.alarm.RingSession
 import android.content.Intent
@@ -102,6 +107,27 @@ private fun AlarmoRoot() {
 
     BackHandler(enabled = overlay != null) { overlay = null }
 
+    // "What's new", once after an update (never on a fresh install).
+    val context = LocalContext.current
+    val preview = LocalInspectionMode.current
+    val seen = AppSettings.state.collectAsState().value.changelogSeen
+    var whatsNew by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (preview || seen >= Changelog.latest) return@LaunchedEffect
+        val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+        if (info == null || info.firstInstallTime == info.lastUpdateTime) {
+            AppSettings.update { it.copy(changelogSeen = Changelog.latest) }
+        } else {
+            whatsNew = true
+        }
+    }
+    if (whatsNew) {
+        WhatsNewDialog(Changelog.unseen(seen)) {
+            whatsNew = false
+            AppSettings.update { it.copy(changelogSeen = Changelog.latest) }
+        }
+    }
+
     Box(Modifier.fillMaxSize().appBackground()) {
         when (val o = overlay) {
             is Overlay.EditAlarm -> AlarmEditorScreen(
@@ -117,7 +143,8 @@ private fun AlarmoRoot() {
             Overlay.AdvancedSettings -> AdvancedSettingsScreen(onBack = { overlay = null })
             Overlay.Reliability -> ReliabilityScreen(onBack = { overlay = null })
             null -> Scaffold(
-                containerColor = AppColors.Background,
+                // Transparent so the theme's background (unicorn silhouettes) shows through.
+                containerColor = Color.Transparent,
                 bottomBar = { BottomTabs(tab) { tab = it } },
             ) { padding ->
                 Box(Modifier.padding(padding)) {
